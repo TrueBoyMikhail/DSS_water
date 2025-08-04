@@ -1,0 +1,169 @@
+extreme = pd.read_csv("/content/drive/MyDrive/datasets/extreme_pollution_v3.csv", sep=';')
+extreme.isnull().sum()
+df = pd.read_csv("/content/drive/MyDrive/datasets/pdk1.csv", sep=';')
+plt.figure(figsize=(10, 5))
+plt.title('Распределение способов очистки')
+plt.xlabel('Способ очистки')
+plt.ylabel('Количество')
+sns.countplot(x = extreme['method'], palette = "flare")
+plt.show()
+plt.figure(figsize=(8, 5))
+sns.boxplot(data=extreme, x='method', y='concentration')
+plt.title('Распределение загрязнений по методам очистки')
+plt.xlabel('Метод очистки')
+plt.ylabel('concentration')
+plt.show()
+le = LabelEncoder()
+extreme['hazard_class'] = extreme['hazard_class'].apply(lambda x: 1 if x == '1' else 2 if x == '2' else 3 if x == '3' else 4 if x =='4' else 5)
+# Label Encoding для "простых" категорий
+label_cols = ['subject', 'municipality', 'settlement', 'water_body', 'indicator']
+for col in label_cols:
+    extreme[col] = LabelEncoder().fit_transform(extreme[col].astype(str))
+
+extreme['method'] = extreme['method'].apply(lambda x: 1 if x == 'A' else 2 if x == 'B' else 3 if x == 'C' else 4)
+# Масштабирование числовых признаков
+num_cols = ['concentration']
+extreme[num_cols] = StandardScaler().fit_transform(extreme[num_cols])
+target = extreme['method']
+extreme.drop(columns='method', axis=1, inplace=True)
+feature_cols = ['subject', 'municipality', 'settlement',  'water_body', 'indicator', 'hazard_class', 'concentration']
+X_train, X_test, y_train, y_test = train_test_split (extreme, target, test_size = 0.3, random_state = 1 )
+model = RandomForestClassifier(random_state=42)
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print(classification_report(y_test, y_pred))
+print(confusion_matrix(y_test, y_pred))
+SVC_model = svm.SVC(class_weight='balanced')
+SVC_model.fit(X_train, y_train)
+SVC_prediction = SVC_model.predict(X_test)
+print("Accuracy:", accuracy_score(y_test, SVC_prediction))
+print(classification_report(y_test, SVC_prediction))
+print(confusion_matrix(y_test, SVC_prediction))
+NN = MLPClassifier()
+NN.fit(X_train, y_train)
+NN_pred = NN.predict(X_test)
+print(accuracy_score(y_test, NN_pred))
+print(classification_report(y_test, NN_pred))
+print(confusion_matrix(y_test, NN_pred))
+logreg_clf = LogisticRegression(class_weight='balanced')
+logreg_clf.fit(X_train, y_train)
+logreg_clf_predict=logreg_clf.predict(X_test)
+print(accuracy_score(y_test, logreg_clf_predict))
+print(classification_report(y_test, logreg_clf_predict))
+print(confusion_matrix(y_test, logreg_clf_predict))
+tree_clf = DecisionTreeClassifier()
+tree_clf.fit(X_train,y_train)
+tree_pred = tree_clf.predict(X_test)
+print(accuracy_score(y_test, tree_pred))
+print(classification_report(y_test, tree_pred))
+print(confusion_matrix(y_test, tree_pred))
+KNN_model = KNeighborsClassifier()
+KNN_model.fit(X_train, y_train)
+KNN_prediction = KNN_model.predict(X_test)
+print(accuracy_score(y_test, KNN_prediction))
+print(classification_report(y_test, KNN_prediction))
+print(confusion_matrix(y_test, KNN_prediction))
+use_halving = False
+search_cls = HalvingGridSearchCV if use_halving else GridSearchCV
+
+
+# Признаки
+feature_names = ['indicator', 'hazard_class', 'concentration']
+
+method_descriptions = {
+    1: "Метод A: Механическая очистка — фильтрация, отстаивание, сепарация.",
+    2: "Метод B: Физико-химическая очистка — включает адсорбцию, ионный обмен, флотация.",
+    3: "Метод C: Химическая очистка — окисление, восстановление, нейтрализация.",
+    4: "Метод D: Биологическая очистка — анаэробное окисление, аэробное окисление."
+}
+pollutant_options = sorted(label_encoder.classes_.tolist())
+hazard_class_options = ['1', '2', '3', '4', '4э']
+
+# Функция предсказания
+def predict():
+    try:
+        pollutant = pollutant_var.get()
+        hazard_class_raw = hazard_var.get()
+        concentration_raw = concentration_entry.get().strip()
+
+        # Преобразование hazard_class
+        hazard_class = (
+            1 if hazard_class_raw == '1' else
+            2 if hazard_class_raw == '2' else
+            3 if hazard_class_raw == '3' else
+            4 if hazard_class_raw == '4' else 5
+        )
+
+        # Проверка концентрации
+        try:
+            concentration_float = float(concentration_raw)
+        except ValueError:
+            result_label.config(text="Ошибка: концентрация должна быть числом.", fg="red")
+            return
+
+        concentration_scaled = scaler.transform([[concentration_float]])[0][0]
+        pollutant_encoded = label_encoder.transform([pollutant])[0]
+
+        # Предсказание
+        xx = np.array([[pollutant_encoded, hazard_class, concentration_scaled]])
+        prediction = model.predict(xx)[0]
+        description = method_descriptions.get(prediction, "Описание недоступно.")
+
+        # Вывод результата
+        if prediction == 1:
+            result_label.config(
+                text=f"Рекомендуемый способ очистки: A\n\n{description}",
+                fg="black"
+            )
+        elif prediction == 2:
+            result_label.config(
+                text=f"Рекомендуемый способ очистки: B\n\n{description}",
+                fg="black"
+            )
+        elif prediction == 3:
+            result_label.config(
+                text=f"Рекомендуемый способ очистки: C\n\n{description}",
+                fg="black"
+            )
+        elif prediction == 4:
+            result_label.config(
+                text=f"Рекомендуемый способ очистки: D\n\n{description}",
+                fg="black"
+            )
+
+    except Exception as e:
+        result_label.config(text=f"Ошибка: {e}", fg="red")
+
+# GUI
+root = tk.Tk()
+root.title("Определение метода очистки воды")
+
+# Загрязняющее вещество (выпадающий список)
+tk.Label(root, text="Загрязняющее вещество").grid(row=0, column=0, padx=10, pady=5)
+pollutant_var = tk.StringVar(root)
+pollutant_var.set(pollutant_options[0])
+pollutant_menu = tk.OptionMenu(root, pollutant_var, *pollutant_options)
+pollutant_menu.grid(row=0, column=1, padx=10, pady=5)
+
+# Класс опасности (выпадающий список)
+tk.Label(root, text="Класс опасности").grid(row=1, column=0, padx=10, pady=5)
+hazard_var = tk.StringVar(root)
+hazard_var.set(hazard_class_options[0])
+hazard_menu = tk.OptionMenu(root, hazard_var, *hazard_class_options)
+hazard_menu.grid(row=1, column=1, padx=10, pady=5)
+
+# Концентрация (текстовое поле)
+tk.Label(root, text="Концентрация (мг/л)").grid(row=2, column=0, padx=10, pady=5)
+concentration_entry = tk.Entry(root)
+concentration_entry.grid(row=2, column=1, padx=10, pady=5)
+
+# Кнопка
+predict_button = tk.Button(root, text="Результат", command=predict)
+predict_button.grid(row=3, column=0, columnspan=2, pady=10)
+
+# Метка для результата
+result_label = tk.Label(root, text="", justify="left", wraplength=350, fg="black")
+result_label.grid(row=4, column=0, columnspan=2, padx=10, pady=10)
+
+root.mainloop()
